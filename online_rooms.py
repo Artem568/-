@@ -15,7 +15,7 @@ class RoomManager:
         self._rooms = {}
         self._lock = threading.RLock()
 
-    def create_room(self, player_id: str) -> str:
+    def create_room(self, player_id: str, account_id: int | None = None) -> str:
         now = time.time()
         with self._lock:
             self._rooms = {
@@ -28,14 +28,19 @@ class RoomManager:
                 if code not in self._rooms:
                     break
             self._rooms[code] = {
+                "id": secrets.token_urlsafe(18),
                 "board": chess.Board(),
                 "white": player_id,
+                "white_account_id": account_id,
                 "black": None,
+                "black_account_id": None,
                 "updated_at": now,
             }
             return code
 
-    def join_room(self, code: str, player_id: str) -> tuple[bool, str]:
+    def join_room(
+        self, code: str, player_id: str, account_id: int | None = None
+    ) -> tuple[bool, str]:
         normalized_code = code.strip().upper()
         with self._lock:
             room = self._rooms.get(normalized_code)
@@ -46,6 +51,7 @@ class RoomManager:
             if room["black"] is not None:
                 return False, "В этой партии уже есть два игрока."
             room["black"] = player_id
+            room["black_account_id"] = account_id
             room["updated_at"] = time.time()
             return True, "Вы вошли в комнату за черных."
 
@@ -56,9 +62,12 @@ class RoomManager:
                 return None
             room["updated_at"] = time.time()
             return {
+                "id": room["id"],
                 "board": room["board"].copy(stack=True),
                 "color": chess.WHITE if room["white"] == player_id else chess.BLACK,
                 "opponent_connected": room["white"] is not None and room["black"] is not None,
+                "white_account_id": room["white_account_id"],
+                "black_account_id": room["black_account_id"],
             }
 
     def play_move(self, code: str, player_id: str, move_uci: str) -> bool:
